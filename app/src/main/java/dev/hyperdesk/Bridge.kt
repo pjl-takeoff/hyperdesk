@@ -39,6 +39,17 @@ class Bridge(private val svc: DeskService, val monitor: Display, private val cha
     private val height get() = wm.maximumWindowMetrics.bounds.height()
     private val dpi get() = ctx.resources.displayMetrics.densityDpi
 
+    private fun targetRefreshRate(): Float = when (val pref = Prefs.refreshRate) {
+        0 -> 0f
+        -1 -> {
+            val cur = monitor.mode
+            monitor.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxOfOrNull { it.refreshRate } ?: cur.refreshRate
+        }
+        else -> pref.toFloat()
+    }
+
     fun start() = addWindow()
 
     private fun addWindow() {
@@ -48,11 +59,17 @@ class Bridge(private val svc: DeskService, val monitor: Display, private val cha
         // Above the window itself; while the desktop display has not drawn yet the surface is empty and the
         // message below shows through.
         sv.setZOrderOnTop(true)
-        sv.holder.setFormat(PixelFormat.RGBA_8888)
+        sv.holder.setFormat(PixelFormat.RGBX_8888)
         sv.holder.setFixedSize(width, height)
         sv.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 surface = holder.surface
+                val wantFps = targetRefreshRate()
+                if (wantFps > 0f) {
+                    try {
+                        holder.surface.setFrameRate(wantFps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS)
+                    } catch (_: Throwable) {}
+                }
                 request()
             }
 
@@ -83,6 +100,16 @@ class Bridge(private val svc: DeskService, val monitor: Display, private val cha
         )
         lp.setFitInsetsTypes(0)
         lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        val wantFps = targetRefreshRate()
+        if (wantFps > 0f) {
+            lp.preferredRefreshRate = wantFps
+            val cur = monitor.mode
+            monitor.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .minByOrNull { kotlin.math.abs(it.refreshRate - wantFps) }
+                ?.let { lp.preferredDisplayModeId = it.modeId }
+        }
+        lp.preferMinimalPostProcessing = true
         lp.title = "HyperDesk bridge"
         lp.windowAnimations = 0
         try {
@@ -124,7 +151,7 @@ class Bridge(private val svc: DeskService, val monitor: Display, private val cha
         val s = surface ?: return
         if (requesting || displayId > 0 || !ShellClient.connected) return
         requesting = true
-        ShellClient.createDisplay(s, width, height, dpi) { id ->
+        ShellClient.createDisplay(s, width, height, dpi, targetRefreshRate()) { id ->
             requesting = false
             displayId = id
             showStatus(if (id <= 0) "HyperDesk could not create its desktop display." else null)

@@ -131,6 +131,15 @@ class DeskService : AccessibilityService(), DisplayManager.DisplayListener {
         syncDisplays()
     }
 
+    /** Rebuild the virtual desktop display (after changing its requested refresh rate). */
+    fun restartBridge() {
+        val b = bridge ?: run { restartDesk(); return }
+        desk?.stop()
+        desk = null
+        b.stop()
+        b.start()
+    }
+
     fun scheduleRefresh(delay: Long = 30) {
         handler.removeCallbacks(refresh)
         handler.postDelayed(refresh, delay)

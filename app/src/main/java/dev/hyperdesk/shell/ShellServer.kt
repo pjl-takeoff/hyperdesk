@@ -104,7 +104,11 @@ object ShellServer {
                 TRANSACT_DISPLAY -> {
                     val id = try {
                         val surface = android.view.Surface.CREATOR.createFromParcel(data)
-                        DesktopDisplay.create(surface, data.readInt(), data.readInt(), data.readInt())
+                        val w = data.readInt()
+                        val h = data.readInt()
+                        val dpi = data.readInt()
+                        val fps = if (data.dataAvail() >= 4) data.readFloat() else 0f
+                        DesktopDisplay.create(surface, w, h, dpi, fps)
                     } catch (t: Throwable) {
                         val c = (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t
                         System.err.println("desktop display: $c")
@@ -476,13 +480,19 @@ object ShellServer {
             dms.javaClass.methods.first { it.name == name && it.parameterTypes.size == args.size }.invoke(dms, *args)
 
         @Synchronized
-        fun create(surface: android.view.Surface, width: Int, height: Int, dpi: Int): Int {
+        fun create(surface: android.view.Surface, width: Int, height: Int, dpi: Int, refreshRate: Float = 0f): Int {
             release()
             val b = android.hardware.display.VirtualDisplayConfig.Builder("HyperDesk", width, height, dpi)
                 .setFlags(FLAGS)
                 .setSurface(surface)
-            // No requested refresh rate: HyperOS's compositor gates virtual displays that ask for one and can stop
-            // drawing them altogether. Without it the display simply follows the phone's own rate.
+            if (refreshRate > 0f) {
+                try {
+                    b.javaClass.getMethod("setRequestedRefreshRate", Float::class.javaPrimitiveType).invoke(b, refreshRate)
+                    System.err.println("desktop display: requestedRefreshRate=$refreshRate")
+                } catch (t: Throwable) {
+                    System.err.println("desktop display: setRequestedRefreshRate($refreshRate) failed: $t")
+                }
+            }
             // Optional extras, not present on every build: let every app resize freely, and allow a home screen.
             for ((name, value) in listOf("setIgnoreActivitySizeRestrictions" to true, "setHomeSupported" to true)) {
                 try { b.javaClass.getMethod(name, Boolean::class.javaPrimitiveType).invoke(b, value) } catch (_: Throwable) {}

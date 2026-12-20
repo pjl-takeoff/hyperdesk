@@ -71,6 +71,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
             "minimize" -> task()?.let(::minimize)
             "apps" -> android.util.Log.i("HyperDesk", "apps=${Apps.all.size} has(${a.getOrNull(1)})=${Apps.all.any { it.pkg == a.getOrNull(1) }}")
             "scale" -> { Prefs.scale = a.getOrNull(1)?.toIntOrNull() ?: 100; applyScale() }
+            "fps" -> { Prefs.refreshRate = a.getOrNull(1)?.toIntOrNull() ?: 0; svc.restartBridge() }
         }
     }
 
@@ -110,6 +111,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         fullscreenSince = android.os.SystemClock.uptimeMillis()
         dismissPopup(); hideMenu(); hideQuick(); hideTip()
         taskbar.hide()
+        decor.setFullscreenMode(true)
         minimized.remove(t.id)
         val s = screen
         ShellClient.request("resize", t.id, 0, 0, s.width(), s.height())
@@ -129,6 +131,7 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
         fsEdge.hide()
         ui.removeCallbacks(hideFsPill)
         fsPill.hide()
+        decor.setFullscreenMode(false)
         showTaskbar()
         tasks.firstOrNull { it.id == id }?.let { t ->
             applyBounds(t, restore.remove(id) ?: fit(Prefs.bounds(t.pkg) ?: defaultBounds()))
@@ -602,10 +605,12 @@ class Desk(val svc: DeskService, val display: Display, val captureId: Int = disp
                 tasks = mine.sortedBy { order.indexOf(it.id) }
                 tasks.forEach(::adopt)
             }
-            decor.update(
-                tasks.filter { it.visible && it.id !in minimized && it.bounds.top < screen.height() }
-                    .sortedBy { zOrder.indexOf(it.id) },
-            )
+            if (fullscreenId == -1) {
+                decor.update(
+                    tasks.filter { it.visible && it.id !in minimized && it.bounds.top < screen.height() }
+                        .sortedBy { zOrder.indexOf(it.id) },
+                )
+            }
             entries = computeEntries()
         }
     }

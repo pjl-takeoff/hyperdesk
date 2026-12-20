@@ -99,7 +99,7 @@ object ShellClient {
     }
 
     /** Ask the helper for a desktop display drawing into [surface]. [cb] gets its id on the main thread, or -1. */
-    fun createDisplay(surface: android.view.Surface, width: Int, height: Int, dpi: Int, cb: (Int) -> Unit) {
+    fun createDisplay(surface: android.view.Surface, width: Int, height: Int, dpi: Int, refreshRate: Float = 0f, cb: (Int) -> Unit) {
         io.execute {
             var id = -1
             val b = remote
@@ -108,7 +108,7 @@ object ShellClient {
                 val reply = Parcel.obtain()
                 try {
                     surface.writeToParcel(data, 0)
-                    data.writeInt(width); data.writeInt(height); data.writeInt(dpi)
+                    data.writeInt(width); data.writeInt(height); data.writeInt(dpi); data.writeFloat(refreshRate)
                     if (b.transact(ShellServer.TRANSACT_DISPLAY, data, reply, 0)) id = reply.readInt()
                 } catch (_: Exception) {
                 } finally {

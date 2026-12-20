@@ -47,6 +47,11 @@ object Prefs {
         get() = sp.getInt("scale", 100)
         set(v) = sp.edit().putInt("scale", v).apply()
 
+    /** Requested refresh rate for the virtual desktop display on Android 17: 0 = default, -1 = match monitor, >0 = explicit Hz. */
+    var refreshRate: Int
+        get() = sp.getInt("refreshRate", 0)
+        set(v) = sp.edit().putInt("refreshRate", v).apply()
+
     /** Show the phone's notifications on the monitor. */
     var notifications: Boolean
         get() = sp.getBoolean("notifications", true)

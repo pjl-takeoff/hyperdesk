@@ -179,6 +179,7 @@ class MainActivity : ComponentActivity() {
         var panelOff by remember { mutableStateOf(Prefs.panelOff) }
         var wallpaper by remember { mutableStateOf(Prefs.wallpaper) }
         var scale by remember { mutableStateOf(Prefs.scale) }
+        var refreshRate by remember { mutableStateOf(Prefs.refreshRate) }
         var accent by remember { mutableStateOf(Prefs.accent) }
         var taskbarLeft by remember { mutableStateOf(Prefs.taskbarLeft) }
         var dockDnd by remember { mutableStateOf(Prefs.dockDnd) }
@@ -325,6 +326,17 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     Label("Larger sizes make text and controls bigger in every app on the monitor. Needs the window helper.", 13.sp, C.dim, maxLines = 3)
+                    Label("Refresh rate on the monitor (Android 17)", 15.sp, C.text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((label, v) in listOf("Default" to 0, "60 Hz" to 60, "120 Hz" to 120, "144 Hz" to 144, "Match" to -1)) {
+                            Pill(label, accent = refreshRate == v) {
+                                refreshRate = v
+                                Prefs.refreshRate = v
+                                DeskService.instance?.restartBridge()
+                            }
+                        }
+                    }
+                    Label("Experimental on HyperOS 4: Match uses the monitor's highest rate. Switch back to Default if the monitor goes black.", 13.sp, C.dim, maxLines = 3)
                 }
 
                 Card("Phone as touchpad") {

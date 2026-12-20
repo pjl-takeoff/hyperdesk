@@ -93,6 +93,17 @@ class Decor(private val desk: Desk) {
 
     fun reloadWallpaper() { stage?.reloadWallpaper() }
 
+    /** Hide full-screen 2K stage overlay & window chrome during exclusive fullscreen to cut compositor latency. */
+    fun setFullscreenMode(active: Boolean) {
+        stage?.visibility = if (active) View.GONE else View.VISIBLE
+        if (active) {
+            bars.values.forEach(::remove)
+            bars.clear()
+            if (handlesAt != null) handles.forEach { it.second.visibility = View.GONE }
+            handlesAt = null
+        }
+    }
+
     /** [list] are the visible windows on the desk, top-most first. */
     fun update(list: List<Task>) {
         wins = list
